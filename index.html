@@ -128,7 +128,16 @@ td { vertical-align: top; }
   // Nút "Xoay": dọc → ngang phải → ngang trái → dọc. Chiều xoay nằm trên URL,
   // nên tải lại trang (tự động hay bấm ↻) vẫn giữ đúng chiều.
   var NEXT_ROTATE = { "": "phai", phai: "trai", trai: "" };
+  // Chỉ Kindle mới cần nút này: điện thoại và máy tính tự xoay màn hình được.
+  // Trình duyệt Kindle có chữ "Kindle" trong user agent. Trang đang xoay thì vẫn hiện nút để xoay về.
+  var IS_KINDLE = /Kindle/i.test(navigator.userAgent);
+  // ?ua=1: in user agent ở dòng cuối, để kiểm tra khi nút không hiện trên Kindle.
+  var SHOW_UA = /[?&]ua=1/.test(location.search);
   function setupRotateButton() {
+    if (!IS_KINDLE && !ROTATE) {
+      $("rotate").style.display = "none";
+      return;
+    }
     var next = NEXT_ROTATE[ROTATE];
     $("rotate").href = location.pathname + (next ? "?xoay=" + next : "");
   }
@@ -194,6 +203,7 @@ td { vertical-align: top; }
       if (errors.hasOwnProperty(k)) parts.push(k + ": " + errors[k]);
     }
     parts.push(viewW() + "×" + viewH());   // cỡ khung nhìn, để chỉnh giao diện
+    if (SHOW_UA) parts.push(navigator.userAgent);
     $("foot").innerHTML = esc(parts.join(" · "));
     fit();
   }

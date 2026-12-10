@@ -25,6 +25,9 @@ hoặc bất kỳ nơi nào phát được file tĩnh.
   Chiều xoay nằm trên URL (`?xoay=phai`, `?xoay=trai`), nên tải lại trang vẫn giữ đúng chiều.
   Khi xoay, đồng hồ và thời tiết hiện tại nằm cạnh nhau. Trang được bọc trong khung cố định đúng cỡ
   màn hình, để trình duyệt không tự nới khung nhìn.
+  Nút chỉ hiện trên Kindle (user agent có chữ `Kindle`), hoặc khi trang đang xoay để còn xoay về.
+  Điện thoại và máy tính tự xoay màn hình, nên không có nút. Nút không hiện trên Kindle thì mở
+  `?ua=1` để in user agent ở dòng cuối trang.
 - Cứ 2 giờ trang tải lại toàn bộ, phòng khi có lỗi. Lỗi nếu có sẽ hiện ở dòng cuối trang,
   vì trên Kindle không có console để xem.
 

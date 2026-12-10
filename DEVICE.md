@@ -27,6 +27,7 @@ Serial number và địa chỉ MAC cố ý không ghi ở đây, vì repo này s
   màn là thanh trạng thái và thanh địa chỉ. Ở cỡ này trang chọn chữ 21px và vừa khít, không phải cuộn.
 - Experimental Browser không tự xoay ngang. Trang tự xoay bằng CSS `transform: rotate()` và nút **Xoay**:
   đã chạy được trên máy, chạm nút cũng ăn khi trang đang xoay.
+- User agent của Experimental Browser có chữ `Kindle`. Trang dựa vào đó để chỉ hiện nút Xoay trên Kindle.
 
 ## Chưa kiểm tra
 
