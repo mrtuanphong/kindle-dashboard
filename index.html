@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Lưới an toàn: tải lại cả trang sau 2 giờ, kể cả khi JavaScript hỏng -->
+<meta http-equiv="refresh" content="7200">
+<title>Dashboard</title>
+<style>
+/* Mọi cỡ đều tính bằng em theo cỡ chữ của #page. JavaScript chỉnh cỡ đó cho trang vừa khít màn hình. */
+* { margin: 0; padding: 0; }
+html, body { background: #fff; overflow: hidden; }
+#page { color: #000; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-size: 16px; line-height: 1.25; padding: 0.8em 1em; }
+table { border-collapse: collapse; width: 100%; }
+td { vertical-align: top; }
+.clock { font-size: 5.6em; font-weight: bold; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
+.date { text-align: right; vertical-align: bottom; white-space: nowrap; padding-bottom: 0.3em; }
+.weekday { font-size: 1.9em; font-weight: bold; }
+.day { font-size: 1.25em; }
+.rule { border-top: 0.2em solid #000; margin: 0.8em 0; }
+.thin { border-top: 0.1em solid #000; margin: 0.7em 0; }
+.labelrow { margin-bottom: 0.4em; }
+.labelrow td { vertical-align: baseline; }
+.label { font-size: 0.85em; font-weight: bold; text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; }
+.ago { font-size: 0.85em; text-align: right; white-space: nowrap; }
+.temp { font-size: 4.6em; font-weight: bold; line-height: 1; width: 38%; white-space: nowrap; }
+.desc { font-size: 1.45em; font-weight: bold; }
+.meta { font-size: 1.05em; white-space: nowrap; }
+.hours td { text-align: center; padding: 0.2em 0.2em;border-right: 0.1em solid #000; white-space: nowrap; }
+.hours td.last { border-right: 0; }
+.h-time { font-size: 0.95em; }
+.h-temp { font-size: 1.55em; font-weight: bold; }
+.h-rain { font-size: 0.85em; }
+.days td { padding: 0.15em 0; font-size: 1.15em; white-space: nowrap; }
+.foot { font-size: 0.75em; margin-top: 0.8em; }
+</style>
+</head>
+<body>
+<div id="page">
+
+<table><tr>
+  <td class="clock" id="clock">--:--</td>
+  <td class="date"><div class="weekday" id="weekday">&nbsp;</div><div class="day" id="day">&nbsp;</div></td>
+</tr></table>
+<div class="rule"></div>
+
+<table class="labelrow"><tr>
+  <td class="label" id="weather-label">Thời tiết</td>
+  <td class="ago" id="ago">&nbsp;</td>
+</tr></table>
+<div id="weather"><div class="meta">Đang lấy thời tiết…</div></div>
+
+<div class="foot" id="foot">Trang này cần bật JavaScript.</div>
+</div>
+
+<script src="config.js"></script>
+<script>
+// Viết bằng JavaScript ES5 (var, function, XMLHttpRequest) để chạy được trên trình duyệt cũ của Kindle.
+// Không dùng: let/const, arrow function, template string, fetch, Promise.
+(function () {
+  var WEEKDAYS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  var WEATHER_TEXT = {
+    0: "Trời quang", 1: "Gần như quang", 2: "Có mây", 3: "Nhiều mây",
+    45: "Sương mù", 48: "Sương mù",
+    51: "Mưa phùn nhẹ", 53: "Mưa phùn", 55: "Mưa phùn dày", 56: "Mưa phùn lạnh", 57: "Mưa phùn lạnh",
+    61: "Mưa nhỏ", 63: "Mưa vừa", 65: "Mưa to", 66: "Mưa lạnh", 67: "Mưa lạnh to",
+    71: "Tuyết nhẹ", 73: "Tuyết", 75: "Tuyết dày", 77: "Hạt tuyết",
+    80: "Mưa rào nhẹ", 81: "Mưa rào", 82: "Mưa rào to", 85: "Mưa tuyết", 86: "Mưa tuyết to",
+    95: "Dông", 96: "Dông, mưa đá", 99: "Dông, mưa đá to"
+  };
+  var errors = {};
+  var weatherAt = 0;   // thời điểm (ms) lấy thời tiết thành công gần nhất
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function num(v) { return v === null || v === undefined ? "–" : Math.round(v); }
+
+  // Giờ địa phương tính từ UTC + độ lệch trong config, không phụ thuộc múi giờ cài trên máy.
+  function localNow() {
+    var d = new Date(new Date().getTime() + CONFIG.utcOffsetMinutes * 60000);
+    return {
+      y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(),
+      h: d.getUTCHours(), mi: d.getUTCMinutes(), wd: d.getUTCDay()
+    };
+  }
+
+  // ---------- co giãn cho vừa một màn hình ----------
+  // Thử cỡ chữ lớn nhất có thể rồi giảm dần tới khi cả trang nằm gọn trong khung nhìn, không phải cuộn.
+  function viewW() { return window.innerWidth || document.documentElement.clientWidth; }
+  function viewH() { return window.innerHeight || document.documentElement.clientHeight; }
+  function fit() {
+    var page = $("page"), w = viewW(), h = viewH();
+    var size = Math.floor(w / 20);
+    page.style.fontSize = size + "px";
+    while (size > 8 && (page.offsetHeight > h || page.scrollWidth > w)) {
+      size -= 0.5;
+      page.style.fontSize = size + "px";
+    }
+  }
+
+  function get(url, ok) {
+    var x = new XMLHttpRequest();
+    x.open("GET", url, true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      if ((x.status >= 200 && x.status < 300) || (x.status === 0 && x.responseText)) {
+        ok(x.responseText);
+      } else {
+        fail("HTTP " + x.status);
+      }
+    };
+    try { x.send(null); } catch (e) { fail(e.message); }
+  }
+
+  function fail(msg) {
+    errors["Thời tiết"] = msg || "lỗi";
+    renderFoot();
+  }
+
+  function renderFoot() {
+    var parts = [];
+    for (var k in errors) {
+      if (errors.hasOwnProperty(k)) parts.push(k + ": " + errors[k]);
+    }
+    parts.push(viewW() + "×" + viewH());   // cỡ khung nhìn, để chỉnh giao diện
+    $("foot").innerHTML = esc(parts.join(" · "));
+    fit();
+  }
+
+  // ---------- đồng hồ ----------
+  var shownMinute = -1;
+  function tick() {
+    var t = localNow();
+    if (t.mi === shownMinute) return;   // chỉ vẽ lại khi đổi phút, đỡ chớp màn e-ink
+    shownMinute = t.mi;
+    $("clock").innerHTML = pad(t.h) + ":" + pad(t.mi);
+    $("weekday").innerHTML = WEEKDAYS[t.wd];
+    $("day").innerHTML = pad(t.d) + "/" + pad(t.mo) + "/" + t.y;
+    renderAgo();
+  }
+
+  // "Cập nhật 12 phút trước": vẽ lại cùng lúc với đồng hồ, tức mỗi khi đổi phút.
+  function renderAgo() {
+    if (!weatherAt) return;
+    var m = Math.floor((new Date().getTime() - weatherAt) / 60000), text;
+    if (m < 1) text = "Cập nhật vừa xong";
+    else if (m < 60) text = "Cập nhật " + m + " phút trước";
+    else text = "Cập nhật " + Math.floor(m / 60) + " giờ " + (m % 60) + " phút trước";
+    $("ago").innerHTML = text;
+  }
+
+  // ---------- thời tiết ----------
+  function loadWeather() {
+    var url = "https://api.open-meteo.com/v1/forecast" +
+      "?latitude=" + CONFIG.latitude + "&longitude=" + CONFIG.longitude +
+      "&timezone=" + encodeURIComponent(CONFIG.timezone) +
+      "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
+      "&hourly=temperature_2m,precipitation_probability" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+      "&forecast_days=3";
+    get(url, function (text) {
+      try {
+        renderWeather(JSON.parse(text));
+        delete errors["Thời tiết"];
+        weatherAt = new Date().getTime();
+        renderAgo();
+        renderFoot();
+      } catch (e) { fail(e.message); }
+    });
+  }
+
+  function renderWeather(w) {
+    var cur = w.current, daily = w.daily, hourly = w.hourly, html = "";
+    $("weather-label").innerHTML = "Thời tiết · " + esc(CONFIG.city);
+
+    html += '<table><tr><td class="temp">' + num(cur.temperature_2m) + "°</td><td>" +
+      '<div class="desc">' + esc(WEATHER_TEXT[cur.weather_code] || "") + "</div>" +
+      '<div class="meta">Cảm giác ' + num(cur.apparent_temperature) + "° · Ẩm " + num(cur.relative_humidity_2m) + "%</div>" +
+      '<div class="meta">Hôm nay ' + num(daily.temperature_2m_min[0]) + "°–" + num(daily.temperature_2m_max[0]) + "°</div>" +
+      '<div class="meta">Mưa ' + num(daily.precipitation_probability_max[0]) + "% · Gió " + num(cur.wind_speed_10m) + " km/h</div>" +
+      "</td></tr></table>";
+
+    // 6 mốc giờ tới, cách nhau 2 tiếng
+    var t = localNow();
+    var key = t.y + "-" + pad(t.mo) + "-" + pad(t.d) + "T" + pad(t.h) + ":00";
+    var start = 0, i;
+    for (i = 0; i < hourly.time.length; i++) {
+      if (hourly.time[i] === key) { start = i; break; }
+    }
+    var idx = [];
+    for (i = 1; i <= 6; i++) {
+      if (start + 2 * i < hourly.time.length) idx.push(start + 2 * i);
+    }
+    var cells = "";
+    for (i = 0; i < idx.length; i++) {
+      var j = idx[i];
+      cells += '<td class="' + (i === idx.length - 1 ? "last" : "") + '">' +
+        '<div class="h-time">' + hourly.time[j].substr(11, 5) + "</div>" +
+        '<div class="h-temp">' + num(hourly.temperature_2m[j]) + "°</div>" +
+        '<div class="h-rain">mưa ' + num(hourly.precipitation_probability[j]) + "%</div></td>";
+    }
+    html += '<div class="thin"></div><table class="hours"><tr>' + cells + "</tr></table>";
+
+    // 2 ngày tới
+    var DAY_NAMES = ["", "Ngày mai", "Ngày kia"];
+    var rows = "";
+    for (i = 1; i <= 2 && i < daily.time.length; i++) {
+      rows += '<tr><td style="width:30%"><b>' + DAY_NAMES[i] + "</b></td>" +
+        "<td>" + esc(WEATHER_TEXT[daily.weather_code[i]] || "") + "</td>" +
+        '<td style="text-align:right">' + num(daily.temperature_2m_min[i]) + "°–" + num(daily.temperature_2m_max[i]) + "°</td></tr>";
+    }
+    html += '<div class="thin"></div><table class="days">' + rows + "</table>";
+
+    $("weather").innerHTML = html;
+  }
+
+  window.onerror = function (msg) { errors["JS"] = msg; renderFoot(); };
+  window.onresize = fit;
+
+  tick();
+  renderFoot();
+  loadWeather();
+  setInterval(tick, 20000);
+  setInterval(loadWeather, CONFIG.weatherEveryMinutes * 60000);
+  setTimeout(function () { location.reload(); }, CONFIG.reloadEveryMinutes * 60000);
+})();
+</script>
+</body>
+</html>
