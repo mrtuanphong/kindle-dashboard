@@ -25,7 +25,8 @@ Serial number và địa chỉ MAC cố ý không ghi ở đây, vì repo này s
 - Experimental Browser chạy được JavaScript ES5 và gọi được `https://api.open-meteo.com`.
 - Khung nhìn dọc của Experimental Browser: **536 × 616 px CSS**, đo bằng dòng cuối trang. Phần còn lại của
   màn là thanh trạng thái và thanh địa chỉ. Ở cỡ này trang chọn chữ 21px và vừa khít, không phải cuộn.
-- Experimental Browser không xoay ngang được, nên chỉ cần bố cục dọc.
+- Experimental Browser không tự xoay ngang. Trang tự xoay bằng CSS `transform: rotate()` và nút **Xoay**:
+  đã chạy được trên máy, chạm nút cũng ăn khi trang đang xoay.
 
 ## Chưa kiểm tra
 

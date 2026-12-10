@@ -11,7 +11,20 @@
 * { margin: 0; padding: 0; }
 html, body { background: #fff; overflow: hidden; }
 #page { color: #000; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-        font-size: 16px; line-height: 1.25; padding: 0.8em 1em; }
+        font-size: 16px; line-height: 1.25; padding: 0.8em 1em;
+        -webkit-box-sizing: border-box; box-sizing: border-box; }
+/* Khối trên cùng: đồng hồ + thời tiết hiện tại. Dọc thì xếp chồng, ngang thì đặt cạnh nhau. */
+#clockcell, #nowcell { display: block; }
+.land #clockcell, .land #nowcell { display: table-cell; vertical-align: top; }
+.land #clockcell { width: 1%; white-space: nowrap; padding-right: 1em; }
+.land #nowcell { border-left: 0.1em solid #000; padding-left: 1em; }
+.land .portrait { display: none; }
+.land .date { display: block; text-align: left; padding: 0.3em 0 0 0; }
+.land .clock { display: block; }
+/* Ngang: khối thời tiết hiện tại hẹp hơn, nên số nhiệt độ nhỏ lại và dòng "Cập nhật…" xuống dưới tiêu đề */
+.land #now td { display: block; }
+.land .temp { font-size: 4em; width: auto; }
+.land .labelrow td { display: block; text-align: left; }
 table { border-collapse: collapse; width: 100%; }
 td { vertical-align: top; }
 .clock { font-size: 5.6em; font-weight: bold; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
@@ -34,24 +47,40 @@ td { vertical-align: top; }
 .h-rain { font-size: 0.85em; }
 .days td { padding: 0.15em 0; font-size: 1.15em; white-space: nowrap; }
 .foot { font-size: 0.75em; margin-top: 0.8em; }
+.foot td { vertical-align: middle; }
+.foot-btn { text-align: right; }
+/* Nút đủ to để chạm bằng ngón tay */
+.btn { display: inline-block; font-size: 1.3em; font-weight: bold; color: #000; text-decoration: none;
+       border: 0.12em solid #000; padding: 0.2em 0.9em; }
 </style>
 </head>
 <body>
+<div id="frame">
 <div id="page">
 
-<table><tr>
-  <td class="clock" id="clock">--:--</td>
-  <td class="date"><div class="weekday" id="weekday">&nbsp;</div><div class="day" id="day">&nbsp;</div></td>
+<table id="top"><tr>
+  <td id="clockcell">
+    <table><tr>
+      <td class="clock" id="clock">--:--</td>
+      <td class="date"><div class="weekday" id="weekday">&nbsp;</div><div class="day" id="day">&nbsp;</div></td>
+    </tr></table>
+  </td>
+  <td id="nowcell">
+    <div class="rule portrait"></div>
+    <table class="labelrow"><tr>
+      <td class="label" id="weather-label">Thời tiết</td>
+      <td class="ago" id="ago">&nbsp;</td>
+    </tr></table>
+    <div id="now"><div class="meta">Đang lấy thời tiết…</div></div>
+  </td>
 </tr></table>
-<div class="rule"></div>
+<div id="forecast"></div>
 
-<table class="labelrow"><tr>
-  <td class="label" id="weather-label">Thời tiết</td>
-  <td class="ago" id="ago">&nbsp;</td>
+<table class="foot"><tr>
+  <td id="foot">Trang này cần bật JavaScript.</td>
+  <td class="foot-btn"><a class="btn" id="rotate" href="?xoay=phai">Xoay</a></td>
 </tr></table>
-<div id="weather"><div class="meta">Đang lấy thời tiết…</div></div>
-
-<div class="foot" id="foot">Trang này cần bật JavaScript.</div>
+</div>
 </div>
 
 <script src="config.js"></script>
@@ -92,9 +121,47 @@ td { vertical-align: top; }
   // Thử cỡ chữ lớn nhất có thể rồi giảm dần tới khi cả trang nằm gọn trong khung nhìn, không phải cuộn.
   function viewW() { return window.innerWidth || document.documentElement.clientWidth; }
   function viewH() { return window.innerHeight || document.documentElement.clientHeight; }
+  // ?xoay=phai hoặc ?xoay=trai: xoay cả trang 90° cho Kindle đặt nằm ngang
+  // (trình duyệt Kindle không tự xoay). "phai" = theo chiều kim đồng hồ.
+  var ROTATE = (/[?&]xoay=(phai|trai)/.exec(location.search) || [])[1] || "";
+
+  // Nút "Xoay": dọc → ngang phải → ngang trái → dọc. Chiều xoay nằm trên URL,
+  // nên tải lại trang (tự động hay bấm ↻) vẫn giữ đúng chiều.
+  var NEXT_ROTATE = { "": "phai", phai: "trai", trai: "" };
+  function setupRotateButton() {
+    var next = NEXT_ROTATE[ROTATE];
+    $("rotate").href = location.pathname + (next ? "?xoay=" + next : "");
+  }
+
+  function setTransform(el, value) {
+    el.style.webkitTransformOrigin = "0 0";
+    el.style.transformOrigin = "0 0";
+    el.style.webkitTransform = value;
+    el.style.transform = value;
+  }
+
   function fit() {
-    var page = $("page"), w = viewW(), h = viewH();
-    var size = Math.floor(w / 20);
+    var page = $("page"), vw = viewW(), vh = viewH();
+    // Khi xoay, trang dựng theo khổ ngang: rộng = chiều cao màn, cao = chiều rộng màn.
+    var w = ROTATE ? vh : vw, h = ROTATE ? vw : vh;
+    document.body.className = w > h ? "land" : "";
+    if (ROTATE) {
+      // Khung cố định đúng cỡ màn hình, cắt phần tràn: nếu không, trình duyệt thấy trang
+      // (chưa xoay) rộng hơn màn và tự nới khung nhìn ra.
+      var frame = $("frame");
+      frame.style.position = "relative";
+      frame.style.overflow = "hidden";
+      frame.style.width = vw + "px";
+      frame.style.height = vh + "px";
+      page.style.position = "absolute";
+      page.style.top = "0";
+      page.style.left = "0";
+      page.style.width = w + "px";
+      setTransform(page, ROTATE === "phai"
+        ? "translate(" + vw + "px,0) rotate(90deg)"
+        : "translate(0," + vh + "px) rotate(-90deg)");
+    }
+    var size = Math.floor(Math.min(w, h * 1.2) / 20);
     page.style.fontSize = size + "px";
     while (size > 8 && (page.offsetHeight > h || page.scrollWidth > w)) {
       size -= 0.5;
@@ -177,7 +244,7 @@ td { vertical-align: top; }
     var cur = w.current, daily = w.daily, hourly = w.hourly, html = "";
     $("weather-label").innerHTML = "Thời tiết · " + esc(CONFIG.city);
 
-    html += '<table><tr><td class="temp">' + num(cur.temperature_2m) + "°</td><td>" +
+    $("now").innerHTML = '<table><tr><td class="temp">' + num(cur.temperature_2m) + "°</td><td>" +
       '<div class="desc">' + esc(WEATHER_TEXT[cur.weather_code] || "") + "</div>" +
       '<div class="meta">Cảm giác ' + num(cur.apparent_temperature) + "° · Ẩm " + num(cur.relative_humidity_2m) + "%</div>" +
       '<div class="meta">Hôm nay ' + num(daily.temperature_2m_min[0]) + "°–" + num(daily.temperature_2m_max[0]) + "°</div>" +
@@ -215,12 +282,13 @@ td { vertical-align: top; }
     }
     html += '<div class="thin"></div><table class="days">' + rows + "</table>";
 
-    $("weather").innerHTML = html;
+    $("forecast").innerHTML = html;
   }
 
   window.onerror = function (msg) { errors["JS"] = msg; renderFoot(); };
   window.onresize = fit;
 
+  setupRotateButton();
   tick();
   renderFoot();
   loadWeather();

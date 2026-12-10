@@ -20,6 +20,11 @@ hoặc bất kỳ nơi nào phát được file tĩnh.
 - **Vừa màn hình**: JavaScript chọn cỡ chữ lớn nhất mà cả trang vẫn nằm gọn trong khung nhìn.
   Mọi cỡ trong CSS tính bằng `em`, nên cả trang co giãn theo cùng một tỉ lệ.
   Dòng cuối trang hiện cỡ khung nhìn, ví dụ `536×616`, để tiện chỉnh giao diện.
+- **Xoay ngang**: trình duyệt Kindle không tự xoay, nên trang tự xoay. Chạm nút **Xoay** ở góc dưới
+  để chuyển lần lượt: dọc → ngang phải (90° theo chiều kim đồng hồ) → ngang trái → dọc.
+  Chiều xoay nằm trên URL (`?xoay=phai`, `?xoay=trai`), nên tải lại trang vẫn giữ đúng chiều.
+  Khi xoay, đồng hồ và thời tiết hiện tại nằm cạnh nhau. Trang được bọc trong khung cố định đúng cỡ
+  màn hình, để trình duyệt không tự nới khung nhìn.
 - Cứ 2 giờ trang tải lại toàn bộ, phòng khi có lỗi. Lỗi nếu có sẽ hiện ở dòng cuối trang,
   vì trên Kindle không có console để xem.
 
@@ -28,7 +33,7 @@ hoặc bất kỳ nơi nào phát được file tĩnh.
 | Ngày | Quyết định | Lý do |
 | --- | --- | --- |
 | 2026-12-10 | Thời tiết cập nhật 30 phút một lần, không lấy lại ngay khi Kindle thức dậy | Open-Meteo chỉ cập nhật dự báo khoảng mỗi giờ; 30 phút là đủ và đỡ tốn pin |
-| 2026-12-10 | Chỉ làm bố cục dọc | Experimental Browser không xoay ngang được |
+| 2026-12-10 | Tự xoay bằng CSS qua `?xoay=phai` / `?xoay=trai` | Experimental Browser không xoay ngang được |
 | 2026-12-10 | Bỏ phần "Việc hôm nay" | Để trang vừa một màn hình, không phải cuộn |
 | 2026-12-10 | Không jailbreak, chỉ dùng Experimental Browser | Giữ máy nguyên trạng |
 
